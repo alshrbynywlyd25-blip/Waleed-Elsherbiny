@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>وليد الشربيني AI</title>
+  <style>
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+    body { margin: 0; background: #0f172a; color: #f8fafc; }
+    header { padding: 16px; border-bottom: 1px solid #1e293b; }
+    header h1 { margin: 0; font-size: 20px; }
+    header p { margin: 4px 0 0; font-size: 13px; color: #94a3b8; }
+    .tabs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; padding: 10px; }
+    .tab { padding: 10px 6px; border: 0; border-radius: 8px; background: #1e293b; color: #cbd5e1; font-weight: 600; cursor: pointer; }
+    .tab.active { background: #2563eb; color: #fff; }
+    .panel { display: none; padding: 12px; }
+    .panel.active { display: block; }
+    .box { background: #1e293b; border-radius: 12px; padding: 14px; margin-bottom: 10px; }
+    .msg { padding: 10px 12px; border-radius: 10px; margin-bottom: 8px; max-width: 88%; }
+    .ai { background: #334155; }
+    .user { background: #2563eb; margin-right: auto; }
+    .row { display: flex; gap: 8px; }
+    input, textarea, button.action { border-radius: 8px; border: 0; padding: 10px 12px; }
+    input, textarea { width: 100%; background: #1e293b; color: #fff; }
+    button.action { background: #2563eb; color: #fff; font-weight: 700; cursor: pointer; white-space: nowrap; }
+    label.opt { display: block; background: #0f172a; padding: 10px; border-radius: 8px; margin-top: 8px; cursor: pointer; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>وليد الشربيني AI</h1>
+    <p>مساعد مذاكرة • تعديل PDF • ملخص • MCQ (بدون تأليف خارج النص)</p>
+  </header>
+
+  <div class="tabs">
+    <button class="tab active" onclick="openTab('ai', this)">وليد AI</button>
+    <button class="tab" onclick="openTab('pdf', this)">تعديل PDF</button>
+    <button class="tab" onclick="openTab('sum', this)">ملخص</button>
+    <button class="tab" onclick="openTab('mcq', this)">MCQ</button>
+  </div>
+
+  <section id="ai" class="panel active">
+    <div id="chat" class="box">
+      <div class="msg ai">أهلاً يا دكتور. حط نص المحاضرة في قسم "ملخص" أو "MCQ" عشان نجاوب بدقة من كلامك بس.</div>
+    </div>
+    <div class="row">
+      <input id="q" placeholder="اسأل سؤال من المحاضرة..." />
+      <button class="action" onclick="sendQ()">إرسال</button>
+    </div>
+  </section>
+
+  <section id="pdf" class="panel">
+    <div class="box">
+      <h3>تعديل وتنسيق PDF للمذاكرة</h3>
+      <input type="file" accept=".pdf,.txt" onchange="loadFile(event)" />
+    </div>
+    <textarea id="pdfText" rows="8" placeholder="الصق نص المحاضرة هنا لتنسيقه..."></textarea>
+    <br><br>
+    <button class="action" onclick="formatPdf()">تنسيق النص للمذاكرة</button>
+    <div id="pdfOut" class="box" style="margin-top:12px;"></div>
+  </section>
+
+  <section id="sum" class="panel">
+    <textarea id="srcText" rows="7" placeholder="الصق نص المحاضرة هنا لتلخيصه..."></textarea>
+    <br><br>
+    <button class="action" onclick="makeSummary()">استخراج النقاط الأساسية</button>
+    <div id="sumOut" class="box" style="margin-top:12px;"></div>
+  </section>
+
+  <section id="mcq" class="panel">
+    <textarea id="mcqSrc" rows="5" placeholder="الصق فقرة من المحاضرة لتوليد MCQ مبني عليها..."></textarea>
+    <br><br>
+    <button class="action" onclick="makeMcq()">توليد سؤال MCQ</button>
+    <div id="mcqOut" class="box" style="margin-top:12px;"></div>
+  </section>
+
+  <script>
+    function openTab(id, el) {
+      document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+      document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+      document.getElementById(id).classList.add('active');
+      el.classList.add('active');
+    }
+    function sendQ() {
+      const inp = document.getElementById('q');
+      const txt = inp.value.trim();
+      if (!txt) return;
+      const chat = document.getElementById('chat');
+      chat.innerHTML += `<div class="msg user">${esc(txt)}</div>`;
+      const ctx = (document.getElementById('srcText').value || document.getElementById('pdfText').value).trim();
+      const reply = ctx
+        ? 'تم حفظ سؤالك. للالتزام بالدقة ومنع التأليف، اربط مفتاح Gemini API في النسخة النهائية ليعتمد على النص المرفق فقط.'
+        : 'مفيش نص محاضرة مرفوع لسه؛ ارفع النص الأول في تبويب "ملخص" أو "تعديل PDF".';
+      chat.innerHTML += `<div class="msg ai">${reply}</div>`;
+      inp.value = '';
+      chat.scrollTop = chat.scrollHeight;
+    }
+    function loadFile(e) {
+      const f = e.target.files[0];
+      if (!f) return;
+      if (f.type === 'text/plain') {
+        f.text().then(t => document.getElementById('pdfText').value = t);
+      } else {
+        document.getElementById('pdfOut').innerHTML = `تم اختيار الملف: <b>${esc(f.name)}</b>. استخراج صفحات PDF الكامل هنضيفه في الخطوة الجاية.`;
+      }
+    }
+    function formatPdf() {
+      const lines = document.getElementById('pdfText').value.split(/\n+/).map(s => s.trim()).filter(Boolean);
+      document.getElementById('pdfOut').innerHTML = lines.length
+        ? lines.map((l, i) => `<div><b>${i + 1}.</b> ${esc(l)}</div>`).join('')
+        : 'اكتب أو الصق نصاً أولاً.';
+    }
+    function makeSummary() {
+      const sents = document.getElementById('srcText').value.split(/[.!؟\n]+/).map(s => s.trim()).filter(Boolean);
+      document.getElementById('sumOut').innerHTML = sents.length
+        ? '<ul>' + sents.slice(0, 6).map(s => `<li>${esc(s)}</li>`).join('') + '</ul>'
+        : 'الصق نص المحاضرة أولاً.';
+    }
+    function makeMcq() {
+      const text = document.getElementById('mcqSrc').value.trim();
+      if (!text) return document.getElementById('mcqOut').innerText = 'الصق فقرة أولاً.';
+      const snippet = text.slice(0, 90);
+      document.getElementById('mcqOut').innerHTML = `
+        <div><b>أي عبارة تطابق النص المرفوع؟</b></div>
+        <label class="opt"><input type="radio" name="a" onchange="chk(true)"> ${esc(snippet)}</label>
+        <label class="opt"><input type="radio" name="a" onchange="chk(false)"> معلومة غير مذكورة في النص</label>
+        <div id="mcqRes" style="margin-top:8px;"></div>
+      `;
+    }
+    function chk(ok) {
+      document.getElementById('mcqRes').innerHTML = ok ? '✅ إجابة مطابقة للنص' : '❌ غير موجودة في النص';
+    }
+    function esc(s) {
+      return s.replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+    }
+  </script>
+</body>
+</html>
